@@ -549,15 +549,55 @@ footer ul a:hover{color:var(--gold-soft)}
 [data-theme="dark"] .theme-toggle .ico-sun{display:none}
 [data-theme="dark"] .theme-toggle .ico-moon{display:block}
 
+/* ---------- 3D TOUR BANNER ---------- */
+.tour-banner{padding:90px 0 0;background:var(--mist)}
+.tb-card{position:relative;overflow:hidden;border-radius:var(--radius);background:var(--panel);color:var(--paper);min-height:440px;display:flex;align-items:center;isolation:isolate}
+.tb-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transform:scale(1.04);transition:transform 1.2s ease}
+.tb-card:hover .tb-bg{transform:scale(1.08)}
+.tb-card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,27,20,.94) 0%,rgba(14,27,20,.82) 42%,rgba(14,27,20,.25) 78%,rgba(14,27,20,.1) 100%)}
+.tb-body{padding:56px clamp(24px,5vw,64px);max-width:640px}
+.tb-body .eyebrow{color:var(--gold-soft)}
+.tb-new{display:inline-block;padding:3px 9px;border-radius:999px;background:var(--gold);color:var(--on-gold);letter-spacing:.16em;font-size:10.5px}
+.tb-body h2{font-size:clamp(32px,4.2vw,48px);margin-top:18px;color:var(--paper)}
+.tb-body h2 em{color:var(--gold-soft)}
+.tb-text{margin-top:16px;color:rgba(246,246,236,.82);max-width:50ch}
+.tb-stops{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:24px;counter-reset:stop}
+.tb-stops li{counter-increment:stop;font-size:12.5px;letter-spacing:.04em;padding:6px 12px;border-radius:999px;border:1px solid rgba(246,246,236,.22);background:rgba(14,27,20,.35);color:rgba(246,246,236,.9)}
+.tb-stops li::before{content:counter(stop);color:var(--gold-soft);margin-right:7px;font-weight:600}
+.tb-cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:32px}
+.tb-cta .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:720px){
+  .tour-banner{padding-top:64px}
+  .tb-card{min-height:0;align-items:flex-end}
+  .tb-card::before{background:linear-gradient(0deg,rgba(14,27,20,.96) 0%,rgba(14,27,20,.86) 55%,rgba(14,27,20,.35) 100%)}
+  .tb-body{padding:180px 22px 30px}
+  .tb-cta .btn{flex:1 1 auto;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){.tb-bg{transition:none}.tb-card:hover .tb-bg{transform:scale(1.04)}}
+
 /* ---------- 3D TOUR SIDE PANEL ---------- */
 .tour-toggle{
-  display:inline-flex;align-items:center;gap:8px;flex:none;height:40px;padding:0 16px;border-radius:999px;cursor:pointer;
-  background:transparent;border:1px solid rgba(246,246,236,.5);color:var(--paper);
+  position:relative;overflow:hidden;isolation:isolate;
+  display:inline-flex;align-items:center;gap:8px;flex:none;height:40px;padding:0 8px 0 16px;border-radius:999px;cursor:pointer;
+  background:linear-gradient(135deg,rgba(217,188,119,.22),rgba(194,154,69,.08));
+  border:1px solid var(--gold-soft);color:var(--gold-soft);
   font:600 12px/1 'Figtree',sans-serif;letter-spacing:.12em;text-transform:uppercase;
-  transition:background .25s,border-color .25s,color .25s;
+  box-shadow:0 0 0 0 rgba(217,188,119,.45);animation:tt-glow 3.2s ease-out infinite;
+  transition:background .25s,color .25s,transform .25s;
 }
-.tour-toggle:hover{border-color:var(--gold-soft);color:var(--gold-soft)}
+/* a sheen of light sweeps across every few seconds */
+.tour-toggle::after{
+  content:"";position:absolute;inset:-2px;z-index:-1;pointer-events:none;
+  background:linear-gradient(110deg,transparent 35%,rgba(255,244,214,.55) 50%,transparent 65%);
+  transform:translateX(-120%);animation:tt-sheen 3.2s ease-in-out infinite;
+}
+.tour-toggle:hover{background:var(--gold);color:var(--on-gold);transform:translateY(-1px)}
+.tour-toggle:hover .tt-new{background:var(--on-gold);color:var(--gold-soft)}
 .tour-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tt-new{font-size:9.5px;letter-spacing:.14em;padding:5px 7px;border-radius:999px;background:var(--gold);color:var(--on-gold);transition:background .25s,color .25s}
+@keyframes tt-sheen{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+@keyframes tt-glow{0%{box-shadow:0 0 0 0 rgba(217,188,119,.45)}70%,100%{box-shadow:0 0 0 10px rgba(217,188,119,0)}}
+@media (prefers-reduced-motion:reduce){.tour-toggle,.tour-toggle::after{animation:none}}
 .tour-scrim{position:fixed;inset:0;z-index:90;background:rgba(8,16,11,.55);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s linear .22s}
 .tour-panel{
   position:fixed;top:0;right:0;bottom:0;z-index:91;width:min(760px,100vw);
@@ -576,7 +616,7 @@ body.tour-open{overflow:hidden}
 .tour-close:hover{border-color:var(--gold-soft);color:var(--gold-soft)}
 .tour-close svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .tour-frame{flex:1;width:100%;border:0;display:block;background:#0E1B14}
-@media (max-width:560px){.tour-toggle span{display:none}.tour-toggle{width:40px;padding:0;justify-content:center}}
+@media (max-width:560px){.tour-toggle span,.tour-toggle .tt-new{display:none}.tour-toggle{width:40px;padding:0;justify-content:center}}
 @media (prefers-reduced-motion:reduce){.tour-panel,.tour-scrim{transition:none !important}}
 
 /* dark-mode: the solid dark button reads as gold on dark surfaces */
@@ -734,7 +774,7 @@ nav.links a.active{color:var(--gold-soft);border-color:var(--gold-soft)}
     </nav>
     <button class="tour-toggle" id="tourToggle" type="button" aria-controls="tourPanel" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20 7.2v9.6L12 21.2 4 16.8V7.2z"/><path d="M4 7.2 12 11.6l8-4.4M12 11.6v9.6"/></svg>
-      <span>3D tour</span>
+      <span>3D tour</span><b class="tt-new">New</b>
     </button>
     <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode">
       <svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
@@ -825,6 +865,30 @@ nav.links a.active{color:var(--gold-soft);border-color:var(--gold-soft)}
     <div class="stat reveal"><div class="num">1000</div><div class="lbl">Open-Lawn Guests</div></div>
   </div>
 </div>
+
+<!-- ============ 3D TOUR BANNER ============ -->
+<section class="tour-banner" id="tour-banner" aria-labelledby="tourBannerTitle">
+  <div class="wrap">
+    <div class="tb-card reveal">
+      <img class="tb-bg" src="images/g-entrance.jpg" width="1400" height="1050" alt="" loading="lazy" decoding="async">
+      <div class="tb-body">
+        <p class="eyebrow"><span class="tb-new">New</span> Interactive 3D tour</p>
+        <h2 id="tourBannerTitle">Walk the resort <em>before you arrive</em></h2>
+        <p class="tb-text">Fly from the rhino on our front lawn to the rooms, the pool, the event lawn and out into the Kaziranga grasslands, all in your browser.</p>
+        <ol class="tb-stops" aria-label="Tour stops">
+          <li>Arrival</li><li>Rooms &amp; suites</li><li>Pool &amp; dining</li><li>Events</li><li>The park</li><li>Plan your stay</li>
+        </ol>
+        <div class="tb-cta">
+          <button class="btn" type="button" data-open-tour>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20 7.2v9.6L12 21.2 4 16.8V7.2z"/><path d="M4 7.2 12 11.6l8-4.4M12 11.6v9.6"/></svg>
+            Start the 3D tour
+          </button>
+          <a class="btn ghost" href="tour.html" target="_blank" rel="noopener">Open full screen</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
 <!-- ============ ABOUT ============ -->
 <section class="about" id="about">
@@ -1495,9 +1559,10 @@ nav.links a.active{color:var(--gold-soft);border-color:var(--gold-soft)}
   frame=document.getElementById('tourFrame'),closeBtn=document.getElementById('tourClose'),scrim=document.getElementById('tourScrim');
 if(!btn||!panel)return;
 const tell=m=>{try{frame.contentWindow&&frame.contentWindow.postMessage({tour:m},location.origin);}catch(e){}};
-const open=()=>{if(!frame.src)frame.src=frame.dataset.src;else tell('play');body.classList.add('tour-open');panel.setAttribute('aria-hidden','false');btn.setAttribute('aria-expanded','true');closeBtn.focus();};
-const close=()=>{tell('pause');body.classList.remove('tour-open');panel.setAttribute('aria-hidden','true');btn.setAttribute('aria-expanded','false');btn.focus();};
-btn.addEventListener('click',open);closeBtn.addEventListener('click',close);scrim.addEventListener('click',close);
+let opener=btn;
+const open=e=>{opener=(e&&e.currentTarget)||btn;if(!frame.src)frame.src=frame.dataset.src;else tell('play');body.classList.add('tour-open');panel.setAttribute('aria-hidden','false');btn.setAttribute('aria-expanded','true');closeBtn.focus();};
+const close=()=>{tell('pause');body.classList.remove('tour-open');panel.setAttribute('aria-hidden','true');btn.setAttribute('aria-expanded','false');opener.focus();};
+btn.addEventListener('click',open);document.querySelectorAll('[data-open-tour]').forEach(b=>b.addEventListener('click',open));closeBtn.addEventListener('click',close);scrim.addEventListener('click',close);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&body.classList.contains('tour-open'))close();});
 if(location.hash==='#tour')open();})();
 
