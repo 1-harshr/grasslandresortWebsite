@@ -468,10 +468,26 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const HAS_POST = !!(THREE.EffectComposer && THREE.RenderPass && THREE.ShaderPass && THREE.UnrealBloomPass && THREE.CopyShader && THREE.LuminosityHighPassShader);
 const BGU = THREE.BufferGeometryUtils;
 const loaderMsg = $('#loader .msg');
-setTimeout(() => {
+/* Real 3D models (Sketchfab, CC BY 4.0). Each is optional: a missing file just leaves
+   the procedural stand-in in place. Textures were downsized for the web. */
+const MODEL_FILES = {
+  rhino: 'models/rhino.glb', elephant: 'models/elephant.glb', butterfly: 'models/butterfly.glb',
+  palm: 'models/palm.glb', bamboo: 'models/bamboo.glb', lily: 'models/lily.glb'
+};
+const MODELS = {};
+function preloadModels(){
+  if(!THREE.GLTFLoader) return Promise.resolve();
+  const loader = new THREE.GLTFLoader();
+  return Promise.all(Object.keys(MODEL_FILES).map(k => new Promise(done => {
+    const t = setTimeout(done, 20000);   // never hold the tour hostage to one slow file
+    loader.load(MODEL_FILES[k], g => { MODELS[k] = g; clearTimeout(t); done(); }, undefined, () => { clearTimeout(t); done(); });
+  })));
+}
+loaderMsg.textContent = 'Bringing in the wildlife…';
+preloadModels().then(() => setTimeout(() => {
   try{ build(); }
   catch(err){ console.error(err); noGL(); }
-}, 50);
+}, 30));
 
 function build(){
 const scene = new THREE.Scene();
@@ -741,6 +757,55 @@ function buildBatches(){
     if(b.opts.depth) im.customDepthMaterial = b.opts.depth;
     scene.add(im);
   });
+}
+
+/* ---------- Real-model helpers ---------- */
+// Sketchfab materials: swap alpha *blending* for alpha *testing* so big meshes sort and shadow correctly
+function fixMaterials(root){
+  root.traverse(o => { if(!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      if(m.userData.fixed) return; m.userData.fixed = true;
+      if(m.transparent){ m.transparent = false; m.depthWrite = true; m.alphaTest = Math.max(m.alphaTest, .5); }
+    });
+  });
+}
+Object.values(MODELS).forEach(g => fixMaterials(g.scene));
+// wrap a model so it stands on y=0, centred, at a target size, facing +Z.
+// opts: {length} nose-to-tail, or {height}; alongX: model was authored along X with its head at +X
+function fitModel(root, opts){
+  const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = opts.height ? opts.height/size.y : opts.length/Math.max(size.x, size.z);
+  const inner = new THREE.Group(); inner.add(root); root.position.set(-c.x, -box.min.y, -c.z);
+  const outer = new THREE.Group(); outer.add(inner); inner.scale.setScalar(k);
+  if(opts.alongX !== false && size.x > size.z) inner.rotation.y = -Math.PI/2;
+  return outer;
+}
+function animatedClone(gltf){
+  const model = THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
+  model.traverse(o => { if(o.isMesh) o.frustumCulled = false; });   // skinned bounds are the rest pose
+  return model;
+}
+// static models become instanced parts: geometry baked into a normalised space (base at y=0, centred)
+const depthMats = new Map();
+function depthFor(m){
+  if(!(m.alphaTest > 0 && m.map)) return undefined;
+  if(!depthMats.has(m)) depthMats.set(m, new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:m.map, alphaTest:m.alphaTest}));
+  return depthMats.get(m);
+}
+function staticParts(gltf, opts){
+  const root = gltf.scene; root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = opts.height ? opts.height/size.y : opts.width/Math.max(size.x, size.z);
+  const norm = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-c.x, opts.keepY ? 0 : -box.min.y, -c.z));
+  const parts = [];
+  root.traverse(o => { if(!o.isMesh || o.isSkinnedMesh) return;
+    const g = o.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(norm, o.matrixWorld));
+    parts.push({g, m:o.material}); });
+  return parts;
+}
+function placeStatic(key, parts, x, y, z, ry, sc){
+  parts.forEach((p, i) => inst(key + i, p.g, p.m, [x, y, z], [0, ry, 0], sc, null, {depth:depthFor(p.m)}));
 }
 
 /* ---------- Terrain ---------- */
@@ -1104,7 +1169,9 @@ const frondG = (() => {
 const cardG = new THREE.PlaneGeometry(1, 1);
 const nutG = new THREE.SphereGeometry(.15, 10, 8);
 const trunks = [];
+const PALM_PARTS = MODELS.palm ? staticParts(MODELS.palm, {height:1}) : null;
 function palm(x, z, Ht){
+  if(PALM_PARTS){ const y0 = H(x, z); placeStatic('palmM', PALM_PARTS, x, y0, z, rr(0, 6.283), Ht*rr(.95, 1.1)); blob(x, z, 2.6, y0); return; }
   const y0 = H(x, z), lean = rr(.05, .13), dir = rr(0, 6.283), pts = [];
   for(let i=0;i<=6;i++){ const t = i/6, off = Math.sin(t*Math.PI*.5)*lean*Ht*(1 + t*.4); pts.push(new THREE.Vector3(x + Math.cos(dir)*off, y0 + t*Ht, z + Math.sin(dir)*off)); }
   const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, .19, 9, false);
@@ -1251,34 +1318,21 @@ function updateRhinos(dt){
   });
 }
 
-/* ---------- Real rhino model (optional) ----------
-   Drop a glTF rhino at models/rhino.glb (or models/rhino/scene.gltf, as Sketchfab's
-   glTF zip unpacks). It replaces the procedural rhinos; if absent, they stay. */
+/* ---------- Real models ---------- */
 const RHINO = {
-  files: ['models/rhino.glb', 'models/rhino/scene.gltf'],
   length: 3.6,      // metres, nose to tail — an adult greater one-horned rhino
-  yaw: 0,           // radians; adjust if the model doesn't face where it walks
   speedUp: 1.8,     // real walk is brisker than the procedural shuffle (~0.75 m/s)
-  walkRate: .95,    // 1.5 s cycle ≈ 1.6 m stride at that speed, so feet don't skate
-  credit: 'Rhino model: “Rhino Animation Walk” by GremorySaiyan (Sketchfab), CC BY 4.0'
+  walkRate: .95     // 1.5 s cycle ≈ 1.6 m stride at that speed, so feet don't skate
 };
-function fitModel(root){
-  // wrap so the model stands on y=0, centred, nose-to-tail = RHINO.length, facing +Z
-  const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
-  const k = RHINO.length/Math.max(size.x, size.z), c = box.getCenter(new THREE.Vector3());
-  const inner = new THREE.Group(); inner.add(root);
-  root.position.set(-c.x, -box.min.y, -c.z);
-  const outer = new THREE.Group(); outer.add(inner); inner.scale.setScalar(k); inner.rotation.y = RHINO.yaw;
-  if(size.x > size.z) inner.rotation.y -= Math.PI/2;   // authored along X with the head at +X: turn it to face +Z
-  return outer;
-}
-function useRhinoModel(gltf){
-  const clip = gltf.animations.find(c => /walk/i.test(c.name)) || gltf.animations[0];
-  gltf.scene.traverse(o => { if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+const extraMixers = [];
+
+// rhinos: the real walking model replaces the procedural ones
+if(MODELS.rhino){
+  const gltf = MODELS.rhino, clip = gltf.animations.find(c => /walk/i.test(c.name)) || gltf.animations[0];
   rhinos.forEach(a => {
     const g = a.r.g; g.children.slice().forEach(ch => g.remove(ch));
-    const model = THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
-    g.add(fitModel(model)); a.speed *= RHINO.speedUp;
+    const model = animatedClone(gltf);
+    g.add(fitModel(model, {length:RHINO.length})); a.speed *= RHINO.speedUp;
     if(clip){
       a.mixer = new THREE.AnimationMixer(model);
       a.action = a.mixer.clipAction(clip); a.action.play();
@@ -1292,17 +1346,55 @@ function useRhinoModel(gltf){
     model.traverse(o => { if(o.isMesh) swaps.push(o); });
     swaps.forEach(o => { const m = new THREE.Mesh(o.geometry, M.bronze); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
       m.castShadow = m.receiveShadow = true; o.parent.add(m); o.parent.remove(o); });
-    const fitted = fitModel(model); fitted.scale.setScalar(3.4/RHINO.length); g.add(fitted);
+    g.add(fitModel(model, {length:3.4}));
   }
+}
+
+// elephants: a small family at the far edge of the grassland, idling
+if(MODELS.elephant){
+  const gltf = MODELS.elephant, clip = gltf.animations[0];
+  [[14,-80,2.9,-.9],[19.5,-85,2.75,-1.3],[16.5,-82.5,1.6,-1.1]].forEach(([x, z, h, ry]) => {
+    const model = animatedClone(gltf), g = fitModel(model, {height:h});
+    g.position.set(x, H(x, z), z); g.rotation.y = ry; scene.add(g);
+    if(clip){ const mx = new THREE.AnimationMixer(model), act = mx.clipAction(clip); act.play(); act.time = rnd()*clip.duration; extraMixers.push(mx); }
+  });
+}
+
+// butterflies: a few drifting loops over the gardens, the pool lawn and the statue's flower bed
+const butterflies = [];
+if(MODELS.butterfly){
+  const gltf = MODELS.butterfly, clip = gltf.animations[0];
+  [[13,1.4,28],[15.5,1.1,30.5],[-17,1.3,16],[-21,1.6,20.5],[10,1.2,41],[12.5,1.5,46],[-3,1.3,30]].forEach(([x, y, z]) => {
+    const model = animatedClone(gltf), g = fitModel(model, {length:.24, alongX:false});
+    scene.add(g);
+    const mx = clip ? new THREE.AnimationMixer(model) : null;
+    if(mx){ const act = mx.clipAction(clip); act.play(); act.time = rnd()*clip.duration; act.timeScale = rr(.9, 1.2); }
+    butterflies.push({g, mx, c:new THREE.Vector3(x, y, z), r:rr(1.2, 2.4), w:rr(.35, .6)*(rnd() < .5 ? -1 : 1), ph:rr(0, 6.28), prev:new THREE.Vector3(x, y, z)});
+  });
+}
+function updateExtras(dt, t){
+  extraMixers.forEach(m => m.update(dt));
+  butterflies.forEach(b => {
+    const a = t*b.w + b.ph, p = b.g.position;
+    b.prev.copy(p);
+    p.set(b.c.x + Math.cos(a)*b.r + Math.sin(t*1.7 + b.ph)*.35, b.c.y + Math.sin(t*2.3 + b.ph)*.28 + Math.sin(t*7 + b.ph)*.05, b.c.z + Math.sin(a)*b.r*.7 + Math.cos(t*1.3 + b.ph)*.3);
+    const dx = p.x - b.prev.x, dz = p.z - b.prev.z;
+    if(dx*dx + dz*dz > 1e-8) b.g.rotation.y = Math.atan2(dx, dz);
+    if(b.mx) b.mx.update(dt);
+  });
+}
+
+// credits for every model in use, straight from each file's own metadata
+(() => {
+  const list = Object.values(MODELS).map(g => {
+    const ex = (g.parser && g.parser.json.asset && g.parser.json.asset.extras) || {};
+    if(!ex.title) return null;
+    return '“' + ex.title + '” by ' + String(ex.author || 'unknown').replace(/\s*\(.*\)\s*$/, '');
+  }).filter(Boolean);
   const foot = document.querySelector('.foot');
-  if(foot){ const p = document.createElement('span'); p.textContent = ' ' + RHINO.credit + '.'; foot.appendChild(p); }
-}
-if(THREE.GLTFLoader){
-  const gl = new THREE.GLTFLoader();
-  const tryLoad = i => { if(i >= RHINO.files.length) return;
-    gl.load(RHINO.files[i], g => { try{ useRhinoModel(g); }catch(err){ console.warn('Rhino model failed', err); } }, undefined, () => tryLoad(i + 1)); };
-  tryLoad(0);
-}
+  if(foot && list.length){ const p = document.createElement('span'); p.textContent = ' 3D models: ' + list.join(', ') + ' (Sketchfab, CC BY 4.0).'; foot.appendChild(p); }
+})();
+
 const birds = [];
 (() => {
   const ws = new THREE.Shape(); ws.moveTo(0, 0); ws.quadraticCurveTo(.6, .35, 1.2, .2); ws.lineTo(.25, .5); ws.lineTo(0, 0);
@@ -1335,7 +1427,23 @@ function updateBirds(t){
   const g = new THREE.CircleGeometry(1, 64); g.rotateX(-Math.PI/2); scaleUV(g, 6, 6);
   wetland = new THREE.Mesh(g, M.wet); wetland.scale.set(24, 1, 14); wetland.position.set(-34, H(-34,-78) + .02, -78); wetland.receiveShadow = true; scene.add(wetland);
   const w2 = wetland.clone(); w2.scale.set(10, 1, 7); w2.position.set(26, H(26,-92) + .02, -92); scene.add(w2);
+  // water lilies: pads float on the surface, stems hang below the (opaque) water
+  if(MODELS.lily){
+    const parts = staticParts(MODELS.lily, {width:1, keepY:true});
+    for(const [cx, cz, rx, rz, n] of [[-34, -78, 24, 14, 30], [26, -92, 10, 7, 10]]){
+      const y = H(cx, cz) + .03;
+      for(let i=0;i<n;i++){ const a = rr(0, 6.283), r = Math.sqrt(rnd())*.82;
+        placeStatic('lily', parts, cx + Math.cos(a)*r*rx, y, cz + Math.sin(a)*r*rz, rr(0, 6.283), rr(1.3, 2.2)); }
+    }
+  }
 })();
+/* Bamboo */
+if(MODELS.bamboo){
+  const parts = staticParts(MODELS.bamboo, {height:1});
+  for(const side of [-1, 1]) for(let z=-20; z<=44; z+=7.5) if(rnd() < .8)
+    placeStatic('bamboo', parts, side*rr(64, 65.5), H(side*64.5, z), z + rr(-2, 2), rr(0, 6.283), rr(4.8, 6.6));
+  for(const [x, z] of [[-60, 49.5], [-54, 49.5], [55, 49.5], [60.5, 49.5]]) placeStatic('bamboo', parts, x, 0, z, rr(0, 6.283), rr(4.4, 5.6));
+}
 
 buildBatches();
 loaderMsg.textContent = 'Lighting the lamps…';
@@ -1479,7 +1587,7 @@ function frame(now){
   updateEnv(first);
   windU.value = reduceMotion ? 0 : clockT;
   if(!reduceMotion){
-    updateRhinos(dt); updateBirds(clockT);
+    updateRhinos(dt); updateBirds(clockT); updateExtras(dt, clockT);
     TX.waterN.offset.set(clockT*.012, clockT*.007);
     mists.forEach((m, k) => m.position.x += Math.sin(k)*dt*.6);
   }
