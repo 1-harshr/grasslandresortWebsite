@@ -84,11 +84,20 @@ a{color:var(--link)}
 /* Tour rail */
 .rail{position:fixed;right:clamp(10px,2vw,26px);top:50%;transform:translateY(-50%);z-index:15}
 .rail ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
-.rail button{display:flex;align-items:center;gap:10px;flex-direction:row-reverse;background:none;border:0;padding:4px;color:var(--on-scene)}
-.rail .dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--on-scene);background:transparent;box-shadow:0 0 0 3px rgba(0,0,0,.18);transition:transform .25s,background .25s}
-.rail .lbl{font-size:.8rem;opacity:0;transform:translateX(6px);transition:opacity .2s,transform .2s;white-space:nowrap;background:var(--scrim);padding:2px 8px;border-radius:4px}
-.rail button:hover .lbl,.rail button:focus-visible .lbl,.rail li.on .lbl{opacity:1;transform:none}
-.rail li.on .dot{background:var(--on-scene);transform:scale(1.25)}
+.rail button{position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:30px;background:none;border:0;padding:0;color:var(--on-scene)}
+/* a trail of paw prints: alternating left/right, toes pointing the way the tour goes */
+.rail .dot{--tx:-5px;--rot:168deg;--s:1;width:18px;height:18px;background:rgba(247,245,238,.5);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='16.2' rx='5.3' ry='4.6'/%3E%3Cellipse cx='4.9' cy='10.2' rx='2.2' ry='2.8' transform='rotate(-20 4.9 10.2)'/%3E%3Cellipse cx='9.3' cy='5.6' rx='2.2' ry='2.9' transform='rotate(-6 9.3 5.6)'/%3E%3Cellipse cx='14.7' cy='5.6' rx='2.2' ry='2.9' transform='rotate(6 14.7 5.6)'/%3E%3Cellipse cx='19.1' cy='10.2' rx='2.2' ry='2.8' transform='rotate(20 19.1 10.2)'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='16.2' rx='5.3' ry='4.6'/%3E%3Cellipse cx='4.9' cy='10.2' rx='2.2' ry='2.8' transform='rotate(-20 4.9 10.2)'/%3E%3Cellipse cx='9.3' cy='5.6' rx='2.2' ry='2.9' transform='rotate(-6 9.3 5.6)'/%3E%3Cellipse cx='14.7' cy='5.6' rx='2.2' ry='2.9' transform='rotate(6 14.7 5.6)'/%3E%3Cellipse cx='19.1' cy='10.2' rx='2.2' ry='2.8' transform='rotate(20 19.1 10.2)'/%3E%3C/svg%3E") center/contain no-repeat;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));transform:translateX(var(--tx)) rotate(var(--rot)) scale(var(--s));
+  transition:transform .3s cubic-bezier(.3,1.4,.5,1),background .25s}
+.rail li:nth-child(even) .dot{--tx:5px;--rot:192deg}
+.rail li.past .dot{background:rgba(247,245,238,.85)}
+.rail li.on .dot{background:#D8B65A;--s:1.35}
+.rail button:hover .dot{--s:1.2;background:rgba(247,245,238,.95)}
+.rail li.on button:hover .dot{--s:1.35;background:#D8B65A}
+/* labels float beside the trail instead of taking up space (that was what made the dots wander) */
+.rail .lbl{position:absolute;right:100%;top:50%;margin-right:4px;font-size:.8rem;opacity:0;transform:translate(6px,-50%);transition:opacity .2s,transform .2s;white-space:nowrap;background:var(--scrim);padding:2px 8px;border-radius:4px;pointer-events:none}
+.rail button:hover .lbl,.rail button:focus-visible .lbl,.rail li.on .lbl{opacity:1;transform:translate(0,-50%)}
 
 /* Sections */
 main{position:relative;z-index:5}
@@ -165,9 +174,11 @@ textarea{min-height:84px;resize:vertical}
 
 @media (max-width:760px){
   .rail{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);right:50%;transform:translateX(50%)}
-  .rail ol{flex-direction:row;gap:12px;background:var(--scrim);padding:6px 10px;border-radius:999px}
+  .rail ol{flex-direction:row;gap:4px;background:var(--scrim);padding:4px 10px;border-radius:999px}
+  .rail .dot{--tx:0px;--rot:84deg;transform:translateY(-4px) rotate(var(--rot)) scale(var(--s))}
+  .rail li:nth-child(even) .dot{--rot:96deg;transform:translateY(4px) rotate(var(--rot)) scale(var(--s))}
   .rail .lbl{display:none}
-  .rail button{padding:2px}
+  .rail button{width:30px;height:34px}
   .stop{min-height:100vh;align-items:flex-end;padding:72px 12px 72px}
   .panel{padding:22px 20px 18px}
   .hero{padding-bottom:90px}
@@ -184,6 +195,45 @@ textarea{min-height:84px;resize:vertical}
 .embed .hero .lede{font-size:1rem}
 .embed .hero .sub,.embed .hint{display:none}
 .embed .stop{min-height:100vh;padding-top:24px;padding-bottom:72px}
+
+/* Plan-your-stay stop: one screen, two columns — details left, enquiry form right */
+#plan{align-items:center;padding-top:20px;padding-bottom:20px}
+#plan .panel.wide{width:min(880px,100%);max-height:calc(100vh - 40px);overflow:auto;overscroll-behavior:contain;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);column-gap:30px;align-content:start;
+  padding:22px 26px 16px;border-radius:12px;color-scheme:dark;color:#EEF1EA;border-color:rgba(255,255,255,.08);
+  background:linear-gradient(160deg,rgba(14,27,20,.84),rgba(14,27,20,.72));box-shadow:0 18px 40px -18px rgba(0,0,0,.55)}
+#plan .panel.wide > *{grid-column:1}
+#plan .panel.wide > h3,#plan .panel.wide > form{grid-column:2}
+#plan .panel.wide > h3{grid-row:1;margin:0 0 .2em}
+#plan .panel.wide > form{grid-row:2 / span 7;align-self:start;margin-top:0}
+#plan .stepno{font-family:var(--sans);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:#D8B65A;margin-bottom:.4em}
+#plan h2{font-size:clamp(1.45rem,2.3vw,1.85rem);margin:0 0 .35em}
+#plan h3{font-family:var(--sans);font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;color:#D8B65A}
+#plan a{color:#8FD3AE}
+#plan .contact-grid{grid-template-columns:1fr;gap:0;margin:0 0 .5em}
+#plan .contact-grid h3{margin:.7em 0 .15em}
+#plan .contact-grid p{font-size:.88rem;line-height:1.45;margin:0;color:rgba(238,241,234,.86)}
+#plan .facts{margin:.3em 0;font-size:.84rem}
+#plan .facts div{padding:.3em 0;border-color:rgba(255,255,255,.12)}
+#plan .facts dd{color:rgba(238,241,234,.68)}
+#plan form{grid-template-columns:1fr 1fr;gap:8px 10px}
+#plan form label{font-size:.74rem;gap:3px;color:rgba(238,241,234,.7)}
+#plan input,#plan select,#plan textarea{padding:.42em .55em;font-size:.92rem;color:#EEF1EA;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
+#plan input:focus,#plan select:focus,#plan textarea:focus{border-color:#D8B65A;outline:none}
+#plan textarea{min-height:58px}
+#plan form .btn{padding:.6em 1.2em}
+#plan .status{font-size:.74rem;color:rgba(238,241,234,.6)}
+#plan .rating{margin:.5em 0 0;gap:8px;font-size:.84rem;color:rgba(238,241,234,.75)}
+#plan .rating b{font-size:1.5rem}
+#plan .rating + p{font-size:.84rem;margin:.1em 0 0}
+#plan .foot{font-size:.68rem;line-height:1.45;margin-top:.7em;padding-top:.6em;color:rgba(238,241,234,.5);border-color:rgba(255,255,255,.1)}
+@media (max-width:760px){
+  #plan{align-items:flex-start;padding:14px 10px 66px}
+  #plan .panel.wide{display:block;max-height:calc(100vh - 84px);padding:18px 16px 14px}
+  #plan .contact-grid{grid-template-columns:1fr 1fr;column-gap:14px}
+  #plan form{grid-template-columns:1fr 1fr}
+  #plan .panel.wide > h3{margin-top:.9em}
+}
 </style>
 </head>
 <body>
@@ -435,7 +485,7 @@ let activeStop = -1;
 function updateRail(p){
   const a = Math.round(p);
   if(a === activeStop) return; activeStop = a;
-  railItems.forEach((li,i) => { li.classList.toggle('on', i===a); li.querySelector('button').setAttribute('aria-current', i===a ? 'step' : 'false'); });
+  railItems.forEach((li,i) => { li.classList.toggle('on', i===a); li.classList.toggle('past', i<a); li.querySelector('button').setAttribute('aria-current', i===a ? 'step' : 'false'); });
 }
 measure(); updateRail(scrollProgress());
 addEventListener('resize', measure);
@@ -709,6 +759,35 @@ const leafDepth = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacki
 const frondDepth = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:TX.frond, alphaTest:.42});
 // grass: two-sided blades with soft upward normals and wind
 const windU = {value:0};
+/* Finishing materials for buildings and the pool */
+Object.assign(M, {
+  coping: std({map:TX.pavers, color:lin('#F3EEE3'), roughness:.62}),
+  dado: std({map:TX.plaster, normalMap:TX.plasterN, normalScale:v2(.5), color:lin('#CDBFA6'), roughness:.95}),
+  shutter: std({color:lin('#2F6B4C'), roughness:.55}),
+  cushion: std({color:lin('#F2ECDF'), roughness:.95}),
+  cushionGreen: std({color:lin('#2E6E50'), roughness:.9, side:THREE.DoubleSide}),
+  chrome: std({color:lin('#E8ECEE'), metalness:1, roughness:.12}),
+  terracotta: std({color:lin('#B5643C'), roughness:.85}),
+  teak: std({map:TX.deck, color:lin('#B98A5E'), roughness:.6})
+});
+const poolLightMat = new THREE.MeshBasicMaterial({color:0x000000, toneMapped:false});
+// sunlight caustics dancing on the pool floor and walls (tiles are only used in the pool)
+const causticU = {value:1};
+M.tiles.onBeforeCompile = sh => {
+  sh.uniforms.uTime = windU; sh.uniforms.uCaustic = causticU;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWPos; uniform float uTime, uCaustic;
+float causticAt(vec2 p, float t){
+  vec2 w = p + .6*vec2(sin(p.y*1.9 + t*.8), sin(p.x*1.7 - t*.7));
+  w += .35*vec2(sin(w.y*3.1 - t*1.1), sin(w.x*2.9 + t*.9));
+  float a = 1. - abs(sin(w.x*2.4 + w.y*.7)), b = 1. - abs(sin(w.y*2.2 - w.x*.9));
+  return pow(max(a, b), 7.)*.7 + pow(a*b, 3.)*.6;
+}`).replace('#include <map_fragment>', `#include <map_fragment>
+float cz = clamp((.3 - vWPos.y)/.6, 0., 1.);
+diffuseColor.rgb *= 1. + uCaustic*cz*1.1*causticAt(vWPos.xz*1.25 + vec2(vWPos.y*.8), uTime);`);
+};
 function grassMat(){
   const m = std({vertexColors:true, side:THREE.DoubleSide, roughness:.88});
   m.onBeforeCompile = sh => {
@@ -926,6 +1005,8 @@ function house(o){
   const ph = o.plinth == null ? .45 : o.plinth;
   mesh(boxUV(o.w + .5, ph, o.d + .5, 2), M.plinth, 0, ph/2, 0, g);
   mesh(boxUV(o.w, o.h, o.d, 3), M.plaster, 0, ph + o.h/2, 0, g);
+  mesh(boxUV(o.w + .024, .55, o.d + .024, 3), M.dado, 0, ph + .275, 0, g);          // weathered base band
+  mesh(new THREE.BoxGeometry(o.w + .05, .06, o.d + .05), M.trim, 0, ph + .58, 0, g);  // and its capping line
   const top = ph + o.h, t = .14, X = o.ridge === 'x';
   const span = X ? o.d : o.w, len = X ? o.w : o.d;
   const hs = span/2 + o.oh, tp = Math.tan(o.pitch), rise = (span/2)*tp, sl = hs/Math.cos(o.pitch);
@@ -935,6 +1016,12 @@ function house(o){
       mesh(boxUV(len + 2*o.oh + .1, .26, .07, 1), M.trim, 0, eaveY - .08, s*(hs + .02), g); }
     else { mesh(boxUV(sl, t, len + 2*o.oh, 3), M.roofH, s*hs/2, midY, 0, g, [0, 0, -s*o.pitch]);
       mesh(boxUV(.07, .26, len + 2*o.oh + .1, 1), M.trim, s*(hs + .02), eaveY - .08, 0, g); }
+  }
+  // fascia boards along both rakes of each gable
+  for(const e of [-1,1]) for(const sd of [-1,1]){
+    const off = e*(len/2 + o.oh + .03);
+    if(X) mesh(new THREE.BoxGeometry(.07, .24, sl), M.trim, off, midY - .1, sd*hs/2, g, [sd*o.pitch, 0, 0]);
+    else mesh(new THREE.BoxGeometry(sl, .24, .07), M.trim, sd*hs/2, midY - .1, off, g, [0, 0, -sd*o.pitch]);
   }
   const gab = scaleUV(gableGeo(span, rise, len), 1/3, 1/3);
   mesh(gab, M.plaster, 0, top, 0, g, X ? [0, Math.PI/2, 0] : null);
@@ -978,7 +1065,28 @@ function cottage(x, z, ry){
   win(g, 2.5 + .015, fy, -.4, Math.PI/2, .9, 1.0); win(g, -2.5 - .015, fy, -.4, -Math.PI/2, .9, 1.0);
   win(g, 0, fy, -2.1 - .015, Math.PI, 1.2, 1.0);
   door(g, 0, .45, fz, 0, .95, 2.05);
+  // louvred shutters beside the front windows
+  for(const wx of [-1.55, 1.55]) for(const sd of [-1,1]){
+    const sx = wx + sd*.75;
+    mesh(new THREE.BoxGeometry(.36, 1.16, .05), M.shutter, sx, fy, fz + .02, g);
+    for(let k=0;k<7;k++) mesh(new THREE.BoxGeometry(.3, .035, .03), M.shutter, sx, fy - .45 + k*.15, fz + .055, g, [-.5, 0, 0]);
+  }
+  // a lamp above the door (it glows at dusk)
+  mesh(new THREE.BoxGeometry(.16, .22, .14), M.metal, 0, 2.86, fz + .08, g);
+  mesh(new THREE.SphereGeometry(.08, 10, 8), bulbMat, 0, 2.72, fz + .12, g);
   mesh(scaleUV(boxUV(5.8, .18, 1.9, 1), 1, 1), M.wood, 0, .5, 3.05, g);
+  // veranda: two teak chairs and a little round table
+  for(const sd of [-1,1]){
+    const cx = sd*1.75, cz = 3.15, cg = new THREE.Group(); cg.position.set(cx, .59, cz); cg.rotation.y = -sd*.35; g.add(cg);
+    mesh(new THREE.BoxGeometry(.56, .07, .52), M.teak, 0, .42, 0, cg);
+    mesh(new THREE.BoxGeometry(.56, .5, .06), M.teak, 0, .72, -.27, cg, [-.18, 0, 0]);
+    mesh(new THREE.BoxGeometry(.5, .07, .46), M.cushion, 0, .49, .02, cg);
+    for(const lx of [-.25, .25]) for(const lz of [-.22, .22]) mesh(new THREE.BoxGeometry(.05, .42, .05), M.teak, lx, .21, lz, cg);
+    for(const lx of [-.3, .3]) mesh(new THREE.BoxGeometry(.06, .05, .5), M.teak, lx, .62, 0, cg);
+  }
+  mesh(new THREE.CylinderGeometry(.28, .28, .04, 18), M.teak, 0, 1.12, 3.2, g); mesh(new THREE.CylinderGeometry(.04, .06, .5, 8), M.teak, 0, .85, 3.2, g);
+  // terracotta planters by the steps
+  for(const sd of [-1,1]){ mesh(new THREE.CylinderGeometry(.24, .17, .42, 14), M.terracotta, sd*1.05, .21, 4.35, g); const [px, pz] = rot(sd*1.05, 4.35, ry); shrub(x + px, z + pz, .45, .3); }
   for(const s of [-1,1]){ mesh(new THREE.BoxGeometry(.16, 2.35, .16), M.trim, s*2.75, 1.75, 3.85, g);
     mesh(new THREE.BoxGeometry(2.1, .06, .06), M.trim, s*1.72, 1.35, 3.85, g); mesh(new THREE.BoxGeometry(2.1, .06, .06), M.trim, s*1.72, .85, 3.85, g);
     for(let k=0;k<7;k++) mesh(new THREE.BoxGeometry(.045, .5, .045), M.trim, s*(.75 + k*.3), 1.1, 3.85, g); }
@@ -1003,6 +1111,11 @@ for(let i=0;i<6;i++){ cottage(-14 - i*8, 27, Math.PI); cottage(-14 - i*8, 9, 0);
     p.moveTo(cx - aw/2, .32); p.lineTo(cx + aw/2, .32); p.lineTo(cx + aw/2, ah - aw/2); p.absarc(cx, ah - aw/2, aw/2, 0, Math.PI, false); p.lineTo(cx - aw/2, .32); fw.holes.push(p); }
   mesh(scaleUV(new THREE.ExtrudeGeometry(fw, {depth:.45, bevelEnabled:false}), 1/3, 1/3), M.plaster, 0, .5, 6.55, g);
   mesh(new THREE.BoxGeometry(18.4, .14, .7), M.trim, 0, 4.25, 6.8, g);
+  for(let i=0;i<n;i++){ const cx = -W/2 + step*(i+.5);
+    mesh(new THREE.CylinderGeometry(.012, .012, .5, 4), M.metal, cx, .5 + ah - .25, 6.78, g);
+    mesh(new THREE.CylinderGeometry(.16, .12, .36, 6), M.metal, cx, .5 + ah - .68, 6.78, g);
+    mesh(new THREE.SphereGeometry(.1, 10, 8), bulbMat, cx, .5 + ah - .7, 6.78, g);
+    mesh(new THREE.ConeGeometry(.2, .14, 6), M.metal, cx, .5 + ah - .45, 6.78, g); }
   mesh(boxUV(18.2, .3, 2.6, 1), M.wood, 0, .55, 5.4, g);
   mesh(boxUV(18.9, .2, 3.1, 3), M.roofV, 0, 4.42, 5.4, g, [.06, 0, 0]);
   for(let i=0;i<5;i++) win(g, -6 + i*3, 1.95, 4.2 + .015, 0, 1.5, 2.2, {noSill:true});
@@ -1023,6 +1136,9 @@ for(let i=0;i<6;i++){ cottage(-14 - i*8, 27, Math.PI); cottage(-14 - i*8, 9, 0);
   for(let i=0;i<3;i++){ win(g, 6.015, 2.6, -2.5 + i*2.5, Math.PI/2, 1.2, 1.6); win(g, -6.015, 2.6, -2.5 + i*2.5, -Math.PI/2, 1.2, 1.6); }
   mesh(boxUV(12.6, .1, 2.0, 3), M.roofV, 0, 3.6, 4.9, g, [.12, 0, 0]);
   for(const s of [-1,1]) mesh(new THREE.BoxGeometry(.18, 3.2, .18), M.trim, s*6, 1.9, 5.75, g);
+  const cs = std({map:signTexture(['Conference & Banquet'], 1024, 120, '#1D5A3C', '#EADFB8'), roughness:.6});
+  mesh(new THREE.PlaneGeometry(4.6, .55), cs, 1.45, 3.35, 4.03, g);
+  for(const s of [-1,1]){ mesh(new THREE.CylinderGeometry(.3, .22, .55, 14), M.terracotta, 1.45 + s*1.35, .27, 4.6, g); }
 })();
 
 /* ---------- Rhino sculpture & rhino builder ---------- */
@@ -1085,7 +1201,10 @@ const POOL = {x:20, z:24, w:14, d:6.4};
 let water, wetland;
 (() => {
   flat(26, 15, M.wood, POOL.x, .03, POOL.z + 1.5, 1.6);
-  const rim = (w, d, x, z) => mesh(boxUV(w, .36, d, 1), M.paver, x, .18, z);
+  // pale stone coping with a rounded inner (bullnose) edge
+  const rim = (w, d, x, z) => mesh(boxUV(w, .36, d, 1), M.coping, x, .18, z);
+  for(const [len, x, z, ry] of [[POOL.w + .1, POOL.x, POOL.z - POOL.d/2 + .01, 0], [POOL.w + .1, POOL.x, POOL.z + POOL.d/2 - .01, 0], [POOL.d + .1, POOL.x - POOL.w/2 + .01, POOL.z, Math.PI/2], [POOL.d + .1, POOL.x + POOL.w/2 - .01, POOL.z, Math.PI/2]])
+    mesh(new THREE.CylinderGeometry(.075, .075, len, 12), M.coping, x, .3, z, null, [0, ry, Math.PI/2, 'YXZ']);
   rim(POOL.w + 1.1, .55, POOL.x, POOL.z - POOL.d/2 - .27); rim(POOL.w + 1.1, .55, POOL.x, POOL.z + POOL.d/2 + .27);
   rim(.55, POOL.d, POOL.x - POOL.w/2 - .27, POOL.z); rim(.55, POOL.d, POOL.x + POOL.w/2 + .27, POOL.z);
   const fl = new THREE.PlaneGeometry(POOL.w, POOL.d); fl.rotateX(-Math.PI/2); scaleUV(fl, POOL.w/2.4, POOL.d/2.4);
@@ -1096,13 +1215,39 @@ let water, wetland;
   const lf = new THREE.CircleGeometry(.75, 3); lf.rotateX(-Math.PI/2); mesh(lf, std({color:lin('#C9A24A'), roughness:.3}), POOL.x, -.535, POOL.z, null, [0, Math.PI/2, 0]);
   const wg = new THREE.PlaneGeometry(POOL.w, POOL.d); wg.rotateX(-Math.PI/2); scaleUV(wg, POOL.w/6, POOL.d/6);
   water = new THREE.Mesh(wg, M.water); water.position.set(POOL.x, .26, POOL.z); water.receiveShadow = true; scene.add(water);
-  for(let i=0;i<5;i++){ const x = POOL.x - 5 + i*2.5, z = POOL.z + POOL.d/2 + 2.5;
-    mesh(new THREE.BoxGeometry(.75, .12, 1.9), M.white, x, .38, z); mesh(new THREE.BoxGeometry(.75, .7, .1), M.white, x, .7, z + .9, null, [.55, 0, 0]);
-    for(const s of [-1,1]) for(const zz of [-.8, .7]) mesh(new THREE.BoxGeometry(.05, .32, .05), M.white, x + s*.33, .18, z + zz);
-    mesh(new THREE.BoxGeometry(.66, .08, 1.7), M.fabric, x, .47, z - .05); }
+  // entry steps at the shallow (west) end, with dark tile nosings
+  const nose = std({color:lin('#1D6E4E'), roughness:.3}), x0 = POOL.x - POOL.w/2;
+  for(let k=0;k<3;k++){ const run = .45*(k+1), top = .02 - .2*k, h = top + .55;
+    mesh(new THREE.BoxGeometry(run, h, 3.2), M.coping, x0 + run/2, -.55 + h/2, POOL.z);
+    mesh(new THREE.BoxGeometry(.06, .025, 3.2), nose, x0 + run - .03, top + .012, POOL.z); }
+  // chrome ladder on the north wall
+  const zw = POOL.z - POOL.d/2;
+  for(const lx of [-.27, .27]){
+    const curve = new THREE.CatmullRomCurve3([[0,-.4,.16],[0,.45,.16],[0,.86,.02],[0,.84,-.24],[0,.37,-.36]].map(a => new THREE.Vector3(POOL.x + 4 + lx, a[1], zw + a[2])));
+    mesh(new THREE.TubeGeometry(curve, 24, .025, 8, false), M.chrome, 0, 0, 0); }
+  for(const y of [-.25, .02]) mesh(new THREE.BoxGeometry(.54, .03, .09), M.chrome, POOL.x + 4, y, zw + .16);
+  // underwater lights: dim by day, glowing teal at dusk
+  for(const lx of [-4.5, 0, 4.5]) for(const sd of [-1, 1]){
+    const lg = new THREE.CircleGeometry(.13, 18), m = new THREE.Mesh(lg, poolLightMat);
+    m.position.set(POOL.x + lx, -.28, POOL.z + sd*(POOL.d/2 - .006)); m.rotation.y = sd > 0 ? Math.PI : 0; scene.add(m); }
+  // teak loungers with cushions and rolled towels, side tables between them
+  for(let i=0;i<5;i++){ const x = POOL.x - 5 + i*2.5, z = POOL.z + POOL.d/2 + 2.5, lg = new THREE.Group(); lg.position.set(x, 0, z); S.add(lg);
+    mesh(new THREE.BoxGeometry(.72, .09, 1.95), M.teak, 0, .3, 0, lg);
+    for(const lx of [-.31, .31]) for(const lz of [-.88, .88]) mesh(new THREE.BoxGeometry(.06, .27, .06), M.teak, lx, .13, lz, lg);
+    mesh(new THREE.BoxGeometry(.66, .09, 1.2), M.cushion, 0, .39, -.34, lg);
+    mesh(new THREE.BoxGeometry(.72, .78, .06), M.teak, 0, .64, .72, lg, [.62, 0, 0]);
+    mesh(new THREE.BoxGeometry(.66, .74, .08), M.cushion, 0, .68, .66, lg, [.62, 0, 0]);
+    mesh(new THREE.CylinderGeometry(.09, .09, .5, 12), M.cushionGreen, 0, .5, -.78, lg, [0, 0, Math.PI/2]);
+    if(i < 4){ mesh(new THREE.CylinderGeometry(.22, .22, .04, 18), M.teak, x + 1.25, .46, z + .3); mesh(new THREE.CylinderGeometry(.03, .05, .44, 8), M.teak, x + 1.25, .22, z + .3); }
+    blob(x, z, 1.3); }
+  // eight-panel market umbrellas with a green valance
   for(const [x,z] of [[POOL.x - 8.6, POOL.z + 4.6],[POOL.x + 8.6, POOL.z + 4.6]]){
-    mesh(new THREE.CylinderGeometry(.04, .04, 2.5, 8), M.wood, x, 1.25, z);
-    mesh(new THREE.ConeGeometry(1.75, .7, 12, 1, true), M.fabric, x, 2.45, z); blob(x, z, 1.8); }
+    mesh(new THREE.CylinderGeometry(.45, .5, .1, 18), M.coping, x, .05, z);
+    mesh(new THREE.CylinderGeometry(.04, .045, 2.6, 8), M.teak, x, 1.35, z);
+    mesh(new THREE.ConeGeometry(1.85, .6, 8, 1, true), M.fabric, x, 2.55, z);
+    mesh(new THREE.CylinderGeometry(1.85, 1.85, .18, 8, 1, true), M.cushionGreen, x, 2.16, z);
+    mesh(new THREE.SphereGeometry(.07, 10, 8), M.gold, x, 2.9, z);
+    blob(x, z, 2.0); }
   const px = POOL.x, pz = POOL.z + 9.6;
   mesh(boxUV(6.4, .3, 5.4, 1.5), M.wood, px, .15, pz);
   for(const [dx,dz] of [[-2.7,-2.1],[2.7,-2.1],[-2.7,2.1],[2.7,2.1]]) mesh(new THREE.BoxGeometry(.2, 2.9, .2), M.trim, px + dx, 1.6, pz + dz);
@@ -1533,6 +1678,9 @@ function applyTour(i, e, tgt){
   renderer.toneMappingExposure = L(a,b,'exp',e);
   M.glass.emissiveIntensity = glow*2.2;
   cTmp.setRGB(.82, .79, .72).lerp(new THREE.Color(5, 3.2, 1.4), glow); bulbMat.color.copy(cTmp);
+  poolLightMat.color.setRGB(.12 + 1.6*glow, .35 + 3.4*glow, .4 + 3.8*glow);
+  M.water.emissive.setRGB(0, .12*glow, .16*glow);
+  causticU.value = THREE.MathUtils.clamp(sun.intensity/3, 0, 1);
   stars.material.opacity = L(a,b,'stars',e);
   const mist = L(a,b,'mist',e); mists.forEach(m => { m.material.opacity = mist*.55; m.material.color.copy(scene.fog.color).lerp(new THREE.Color(1,1,1), .4); });
   const cA = L(a,b,'cloudA',e); cTmp.copy(a.cloudC).lerp(b.cloudC, e); clouds.forEach(c => { c.material.opacity = cA; c.material.color.copy(cTmp); });
