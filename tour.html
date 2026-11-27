@@ -331,6 +331,8 @@ textarea{min-height:84px;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>
 (function(){
 "use strict";
@@ -968,9 +970,10 @@ function makeRhino(skin, legM){
   add(new THREE.CylinderGeometry(.04, .02, .62, 6), skin, 0, 1.42, -1.75, bodyPivot, .45);
   return {g, legs, head, body:bodyPivot};
 }
+let statueRhino = null;   // kept out of the static merge so the real model can replace it
 (() => {
   mesh(boxUV(3.8, .85, 2.1, 1.5), M.plinth, 10, .42, 44);
-  const r = makeRhino(M.bronze, M.bronze); r.g.position.set(10, .85, 44); r.g.rotation.y = .9; r.head.rotation.x = .15; S.add(r.g);
+  const r = makeRhino(M.bronze, M.bronze); r.g.position.set(10, .85, 44); r.g.rotation.y = .9; r.head.rotation.x = .15; scene.add(r.g); statueRhino = r;
   const ring = new THREE.RingGeometry(3.4, 4.1, 48); ring.rotateX(-Math.PI/2); mesh(ring, M.paver, 10, .03, 44);
   for(let i=0;i<40;i++){ const a = rr(0, 6.28), d = rr(2.2, 3.2); inst('flower', flowerG, M.inst, [10 + Math.cos(a)*d, .25, 44 + Math.sin(a)*d], null, rr(1,1.6), pick(flowerCols)); }
   for(let i=0;i<10;i++){ const a = i/10*6.28; shrub(10 + Math.cos(a)*2.7, 44 + Math.sin(a)*2.7, .6); }
@@ -1204,7 +1207,66 @@ function updateRhinos(dt){
     a.r.body.rotation.z = walking ? Math.sin(a.phase)*.02 : 0;
     const want = walking ? .05 + Math.sin(a.phase*.5)*.04 : .62 + Math.sin(clockT*1.6 + a.phase)*.05;
     a.headX += (want - a.headX)*Math.min(1, dt*1.6); a.r.head.rotation.x = a.headX;
+    if(a.action){
+      // fade the walk cycle in while walking, out to the rest pose while grazing
+      a.walkW += ((walking ? 1 : 0) - a.walkW)*Math.min(1, dt*3);
+      a.action.setEffectiveWeight(a.walkW);
+      a.mixer.update(dt*a.speed*RHINO.walkRate);
+    }
   });
+}
+
+/* ---------- Real rhino model (optional) ----------
+   Drop a glTF rhino at models/rhino.glb (or models/rhino/scene.gltf, as Sketchfab's
+   glTF zip unpacks). It replaces the procedural rhinos; if absent, they stay. */
+const RHINO = {
+  files: ['models/rhino.glb', 'models/rhino/scene.gltf'],
+  length: 3.6,      // metres, nose to tail — an adult greater one-horned rhino
+  yaw: 0,           // radians; adjust if the model doesn't face where it walks
+  speedUp: 1.8,     // real walk is brisker than the procedural shuffle (~0.75 m/s)
+  walkRate: .95,    // 1.5 s cycle ≈ 1.6 m stride at that speed, so feet don't skate
+  credit: 'Rhino model: “Rhino Animation Walk” by GremorySaiyan (Sketchfab), CC BY 4.0'
+};
+function fitModel(root){
+  // wrap so the model stands on y=0, centred, nose-to-tail = RHINO.length, facing +Z
+  const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
+  const k = RHINO.length/Math.max(size.x, size.z), c = box.getCenter(new THREE.Vector3());
+  const inner = new THREE.Group(); inner.add(root);
+  root.position.set(-c.x, -box.min.y, -c.z);
+  const outer = new THREE.Group(); outer.add(inner); inner.scale.setScalar(k); inner.rotation.y = RHINO.yaw;
+  if(size.x > size.z) inner.rotation.y -= Math.PI/2;   // authored along X with the head at +X: turn it to face +Z
+  return outer;
+}
+function useRhinoModel(gltf){
+  const clip = gltf.animations.find(c => /walk/i.test(c.name)) || gltf.animations[0];
+  gltf.scene.traverse(o => { if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+  rhinos.forEach(a => {
+    const g = a.r.g; g.children.slice().forEach(ch => g.remove(ch));
+    const model = THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
+    g.add(fitModel(model)); a.speed *= RHINO.speedUp;
+    if(clip){
+      a.mixer = new THREE.AnimationMixer(model);
+      a.action = a.mixer.clipAction(clip); a.action.play();
+      a.action.time = rnd()*clip.duration; a.walkW = a.mode === 'walk' ? 1 : 0;
+    }
+  });
+  // the bronze statue at the gate: same model, rest pose, cast in bronze (a plain static mesh)
+  if(statueRhino){
+    const g = statueRhino.g; g.children.slice().forEach(ch => g.remove(ch));
+    const model = gltf.scene.clone(true), swaps = [];
+    model.traverse(o => { if(o.isMesh) swaps.push(o); });
+    swaps.forEach(o => { const m = new THREE.Mesh(o.geometry, M.bronze); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
+      m.castShadow = m.receiveShadow = true; o.parent.add(m); o.parent.remove(o); });
+    const fitted = fitModel(model); fitted.scale.setScalar(3.4/RHINO.length); g.add(fitted);
+  }
+  const foot = document.querySelector('.foot');
+  if(foot){ const p = document.createElement('span'); p.textContent = ' ' + RHINO.credit + '.'; foot.appendChild(p); }
+}
+if(THREE.GLTFLoader){
+  const gl = new THREE.GLTFLoader();
+  const tryLoad = i => { if(i >= RHINO.files.length) return;
+    gl.load(RHINO.files[i], g => { try{ useRhinoModel(g); }catch(err){ console.warn('Rhino model failed', err); } }, undefined, () => tryLoad(i + 1)); };
+  tryLoad(0);
 }
 const birds = [];
 (() => {
