@@ -1708,13 +1708,16 @@ document.getElementById('enquiryForm').addEventListener('submit',function(e){
 <!-- ============ VISITOR ANALYTICS (GoatCounter) ============ -->
 <script data-goatcounter="https://grasslandsresort.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <script>
-// Site-wide total visitor count in the footer. Stays hidden if the
-// request fails (e.g. "Allow adding visitor counts" not enabled yet).
+// Site-wide total visitor count in the footer. Fetched via our own
+// domain first (vercel.json rewrite) because ad blockers block
+// goatcounter.com; falls back to GoatCounter directly. Stays hidden
+// if both fail.
 (function(){
   var el=document.getElementById('visitCount');
   if(!el||!window.fetch)return;
-  fetch('https://grasslandsresort.goatcounter.com/counter/TOTAL.json')
-    .then(function(r){if(!r.ok)throw 0;return r.json();})
+  var get=function(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.json();});};
+  get('/api/visits')
+    .catch(function(){return get('https://grasslandsresort.goatcounter.com/counter/TOTAL.json');})
     .then(function(d){
       if(!d||d.count==null)return;
       var b=document.createElement('b');

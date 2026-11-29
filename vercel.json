@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/visits", "destination": "https://grasslandsresort.goatcounter.com/counter/TOTAL.json" }
+  ]
+}
