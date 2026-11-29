@@ -576,7 +576,7 @@ footer ul a:hover{color:var(--gold-soft)}
 }
 @media (prefers-reduced-motion:reduce){.tb-bg{transition:none}.tb-card:hover .tb-bg{transform:scale(1.04)}}
 
-/* ---------- 3D TOUR SIDE PANEL ---------- */
+/* ---------- 3D TOUR OVERLAY ---------- */
 .tour-toggle{
   position:relative;overflow:hidden;isolation:isolate;
   display:inline-flex;align-items:center;gap:8px;flex:none;height:40px;padding:0 8px 0 16px;border-radius:999px;cursor:pointer;
@@ -601,13 +601,14 @@ footer ul a:hover{color:var(--gold-soft)}
 @media (prefers-reduced-motion:reduce){.tour-toggle,.tour-toggle::after{animation:none}}
 .tour-scrim{position:fixed;inset:0;z-index:90;background:rgba(8,16,11,.55);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s linear .22s}
 .tour-panel{
-  position:fixed;top:0;right:0;bottom:0;z-index:91;width:min(760px,100vw);
-  display:flex;flex-direction:column;background:#0E1B14;color:var(--paper);
-  border-left:1px solid var(--line-dark);box-shadow:-24px 0 60px rgba(0,0,0,.35);
-  transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s;
+  position:fixed;inset:clamp(12px,3vh,32px) clamp(12px,3vw,40px);z-index:91;
+  display:flex;flex-direction:column;background:#0E1B14;color:var(--paper);overflow:hidden;
+  border:1px solid var(--line-dark);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.5);
+  opacity:0;transform:scale(.97);visibility:hidden;transition:opacity .22s ease,transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s linear .26s;
 }
+@media (max-width:640px){.tour-panel{inset:0;border-radius:0;border:0}}
 body.tour-open .tour-scrim{opacity:1;visibility:visible;transition:opacity .22s ease}
-body.tour-open .tour-panel{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+body.tour-open .tour-panel{opacity:1;transform:none;visibility:visible;transition:opacity .22s ease,transform .26s cubic-bezier(.2,.8,.2,1)}
 body.tour-open{overflow:hidden}
 .tour-head{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 22px;border-bottom:1px solid var(--line-dark)}
 .tour-head h2{font-size:20px;margin-right:auto}
@@ -1541,7 +1542,7 @@ nav.links a.active{color:var(--gold-soft);border-color:var(--gold-soft)}
   </svg>
 </a>
 
-<!-- ============ 3D TOUR SIDE PANEL ============ -->
+<!-- ============ 3D TOUR OVERLAY ============ -->
 <div class="tour-scrim" id="tourScrim" aria-hidden="true"></div>
 <aside class="tour-panel" id="tourPanel" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-hidden="true">
   <div class="tour-head">
@@ -1556,7 +1557,7 @@ nav.links a.active{color:var(--gold-soft);border-color:var(--gold-soft)}
 </aside>
 
 <script>
-// 3D tour side panel
+// 3D tour full-screen overlay
 (()=>{const body=document.body,btn=document.getElementById('tourToggle'),panel=document.getElementById('tourPanel'),
   frame=document.getElementById('tourFrame'),closeBtn=document.getElementById('tourClose'),scrim=document.getElementById('tourScrim');
 if(!btn||!panel)return;
@@ -1566,6 +1567,7 @@ const open=e=>{opener=(e&&e.currentTarget)||btn;if(!frame.src)frame.src=frame.da
 const close=()=>{tell('pause');body.classList.remove('tour-open');panel.setAttribute('aria-hidden','true');btn.setAttribute('aria-expanded','false');opener.focus();};
 btn.addEventListener('click',open);document.querySelectorAll('[data-open-tour]').forEach(b=>b.addEventListener('click',open));closeBtn.addEventListener('click',close);scrim.addEventListener('click',close);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&body.classList.contains('tour-open'))close();});
+addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.tour==='close'&&body.classList.contains('tour-open'))close();});
 if(location.hash==='#tour')open();})();
 
 // theme toggle
